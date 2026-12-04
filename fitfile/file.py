@@ -176,6 +176,8 @@ class File():
         elif MessageType.monitoring_info in self.message_types:
             for message in self.monitoring_info:
                 self.local_tz_mapping.add_utc_ts(message.fields.timestamp, message.fields.local_timestamp)
+        elif MessageType.device_settings in self.message_types:
+            self.local_tz_mapping.add_utc_offset(self.end_time, self.device_settings[0].fields.time_offset)
         else:
             self.local_tz_mapping.add_utc_offset(self.end_time, 0)
         self.time_created_local = self.utc_datetime_to_local(self.time_created)
