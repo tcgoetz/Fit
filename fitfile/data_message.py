@@ -118,7 +118,9 @@ class DataMessage():
                 self.__add_field(dev_data_field.value)
 
     def __track_time(self):
-        if 'timestamp' in self.fields:
+        if 'time_created' in self.fields:
+            self.__context.absolute_timestamp(self.fields.time_created)
+        elif 'timestamp' in self.fields:
             self.__context.absolute_timestamp(self.fields.timestamp)
         elif 'timestamp_16' in self.fields:
             timestamp_16 = self.fields.timestamp_16
