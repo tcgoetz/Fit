@@ -24,16 +24,27 @@ logger = logging.getLogger(__name__)
 
 
 class FakeFields(dict):
-
+ 
     def __getattr__(self, name):
         return self.get(name)
 
 
+class FakeFieldValue():
+
+    def __init__(self, value, valid=True):
+        self.value = value
+        self.valid = valid
+
+    def is_invalid(self):
+        return not self.valid
+
+
 class FakeMessage():
 
-    def __init__(self, type, fields):
+    def __init__(self, type, field_values):
         self.type = type
-        self.fields = FakeFields(fields)
+        self.fields = FakeFields({name : field_value.value for name, field_value in field_values.items()})
+        self.field_values = field_values
 
     def __repr__(self):
         return f'type {self.type} fields {repr(self.fields)}'
@@ -42,25 +53,45 @@ class FakeMessage():
 class FakeFileIdMessage(FakeMessage):
 
     def __init__(self, timestamp, file_type):
-        super().__init__(fitfile.MessageType.file_id, {'time_created': timestamp, 'type': file_type, 'product': 'product', 'serial_number': '1223456678'})
+        super().__init__(fitfile.MessageType.file_id, {
+            'time_created': FakeFieldValue(timestamp),
+            'type': FakeFieldValue(file_type),
+            'product': FakeFieldValue('product'),
+            'serial_number': FakeFieldValue('1223456678')
+            }
+        )
 
 
 class FakeDeviceInfoMessage(FakeMessage):
 
-    def __init__(self, timestamp):
-        super().__init__(fitfile.MessageType.device_info, {'timestamp': timestamp})
+    def __init__(self, timestamp, valid=True):
+        super().__init__(fitfile.MessageType.device_info, {'timestamp': FakeFieldValue(timestamp, valid)})
 
 
-class FakeMonitoringMessage(FakeMessage):
+class FakeTimeStampPairMessage(FakeMessage):
 
-    def __init__(self, timestamp, local_timestamp):
-        super().__init__(fitfile.MessageType.monitoring_info, {'timestamp': timestamp, 'local_timestamp': local_timestamp})
+    def __init__(self, type, timestamp, local_timestamp, valid_timestamp=True, valid_local_timestamp=True):
+        super().__init__(type, {
+            'timestamp': FakeFieldValue(timestamp, valid_timestamp),
+            'local_timestamp': FakeFieldValue(local_timestamp, valid_local_timestamp)})
+
+
+class FakeMonitoringMessage(FakeTimeStampPairMessage):
+
+    def __init__(self, timestamp, local_timestamp, valid_timestamp=True, valid_local_timestamp=True):
+        super().__init__(fitfile.MessageType.monitoring_info, timestamp, local_timestamp, valid_timestamp, valid_local_timestamp)
+
+
+class FakeActivityMetricsMessage(FakeTimeStampPairMessage):
+
+    def __init__(self, timestamp, local_timestamp, valid_timestamp=True, valid_local_timestamp=True):
+        super().__init__(fitfile.MessageType.monitoring_info, timestamp, local_timestamp, valid_timestamp, valid_local_timestamp)
 
 
 class FakeDeviceSettingsMessage(FakeMessage):
 
     def __init__(self, time_offset):
-        super().__init__(fitfile.MessageType.device_settings, {'time_offset': time_offset})
+        super().__init__(fitfile.MessageType.device_settings, {'time_offset': FakeFieldValue(time_offset)})
 
 
 class TestUtcOffset(unittest.TestCase):
@@ -80,9 +111,6 @@ class TestUtcOffset(unittest.TestCase):
                                   datetime.datetime(2026, 10, 25, 0, 0)),  # +1 hour offset
             FakeMonitoringMessage(last_message_timestamp, datetime.datetime(2026, 10, 25, 1, 1))  # no offset
         ]
-
-        def parse_stub(self):
-            self.data_message_context.last_timestamp
         
         with patch.object(fitfile.File, '_last_message_timestamp', return_value=last_message_timestamp),  patch.object(fitfile.File, '_parse', return_value=messages):
             file = fitfile.File('monitoring.fit', fitfile.MeasurementSystem.metric)
@@ -130,6 +158,25 @@ class TestUtcOffset(unittest.TestCase):
             self.assertEqual(file.time_created_local, datetime.datetime(2026, 11, 3, 8, 0))
             self.assertEqual(file.utc_datetime_to_local(last_message_timestamp), datetime.datetime(2026, 11, 3, 8, 30))
 
+    def test_invalid_local_time(self):
+        """local_time can be invalid"""
+        logger.info("test_invalid_local_time")
+        time_created = datetime.datetime(2026, 11, 3, 13, 0, tzinfo=datetime.timezone.utc)
+        first_message_timestamp = datetime.datetime(2026, 10, 24, 20, 0, tzinfo=datetime.timezone.utc)
+        first_message_local_timestamp = (first_message_timestamp + datetime.timedelta(hours=1)).replace(tzinfo=None)
+        last_message_timestamp = datetime.datetime(2026, 10, 24, 21, 0, tzinfo=datetime.timezone.utc)
+        last_message_local_timestamp = (last_message_timestamp + datetime.timedelta(hours=3)).replace(tzinfo=None)
+        messages = [
+            FakeFileIdMessage(time_created, fitfile.FileType.activity),
+            FakeActivityMetricsMessage(first_message_timestamp, first_message_local_timestamp, valid_local_timestamp=True),
+            FakeActivityMetricsMessage(last_message_timestamp, last_message_local_timestamp, valid_local_timestamp=False)
+        ]
+        with patch.object(fitfile.File, '_last_message_timestamp', return_value=last_message_timestamp), patch.object(fitfile.File, '_parse', return_value=messages):
+            file = fitfile.File('activity.fit', fitfile.MeasurementSystem.metric)
+            self.assertEqual(file.time_created_local, (time_created + datetime.timedelta(hours=1)).replace(tzinfo=None))
+            self.assertEqual(file.utc_datetime_to_local(first_message_timestamp), first_message_local_timestamp)
+            self.assertEqual(file.utc_datetime_to_local(last_message_timestamp), (last_message_timestamp + datetime.timedelta(hours=1)).replace(tzinfo=None))
+
     def test_local_timestamp_before_device_settings(self):
         """A message with timestamp and local_timestamp wins over the device_settings offset."""
         logger.info("test_local_timestamp_before_device_settings")
@@ -138,7 +185,8 @@ class TestUtcOffset(unittest.TestCase):
         messages = [
             FakeFileIdMessage(time_created, fitfile.FileType.activity),
             FakeDeviceSettingsMessage(0),
-            FakeMessage(fitfile.MessageType.activity, {'timestamp': last_message_timestamp, 'local_timestamp': datetime.datetime(2026, 11, 3, 8, 30)})
+            FakeMessage(fitfile.MessageType.activity, {'timestamp': FakeFieldValue(last_message_timestamp), 
+                                                       'local_timestamp': FakeFieldValue(datetime.datetime(2026, 11, 3, 8, 30))})
         ]
         with patch.object(fitfile.File, '_last_message_timestamp', return_value=last_message_timestamp), patch.object(fitfile.File, '_parse', return_value=messages):
             file = fitfile.File('activity.fit', fitfile.MeasurementSystem.metric)

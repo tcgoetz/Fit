@@ -48,6 +48,7 @@ class DataMessageDecodeContext():
         else:
             self.matched_timestamp_16 = timestamp_16
             delta = 0
+        logger.debug("timestamp16_to_timestamp: last_absolute_timestamp %r delta %r", self.last_absolute_timestamp, delta)
         self.last_timestamp = self.last_absolute_timestamp + datetime.timedelta(seconds=delta)
         return self.last_timestamp
 

@@ -304,7 +304,7 @@ class DefinitionMessageData():
         MessageType.hill_score : {},
         MessageType.endurance_score : {},
         MessageType.unknown_407 : {
-            7 : TimestampField('local_timestamp', utc=False),
+            7 : TimestampField('unknown_timestamp', utc=False),
         },
         MessageType.hsa_wrist_temperature_data : {
             0 : TimeSField('processing_interval'),

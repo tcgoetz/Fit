@@ -161,20 +161,32 @@ class File():
 
     def __summarize_utc_offsets(self):
         # Messages with both timestamp and local_timestamp give the offset the device used at that time.
-        timestamp_pairs = sorted((message.fields.get('timestamp'), message.fields.get('local_timestamp')) for message in self.messages
-                                 if isinstance(message.fields.get('timestamp'), datetime.datetime) and isinstance(message.fields.get('local_timestamp'), datetime.datetime))
-        for timestamp_utc, timestamp_local in timestamp_pairs:
+        timestamp_pairs = []
+        for message in self.messages:
+            timestamp = message.fields.get('timestamp')
+            local_timestamp = message.fields.get('local_timestamp')
+            if timestamp is not None and local_timestamp is not None:
+                timestamp_is_invalid = message.field_values.get('timestamp').is_invalid()
+                local_timestamp_is_invalid = message.field_values.get('local_timestamp').is_invalid()
+                if not timestamp_is_invalid and isinstance(timestamp, datetime.datetime) and not local_timestamp_is_invalid and isinstance(local_timestamp, datetime.datetime):
+                    timestamp_pairs.append((timestamp, local_timestamp, message))
+        for timestamp_utc, timestamp_local, message in timestamp_pairs:
             utc_offset = (timestamp_local - timestamp_utc.replace(tzinfo=None)).total_seconds()
             if not self.local_tz_mapping.map or self.local_tz_mapping.map[-1][1].utcoffset(None).total_seconds() != utc_offset:
+                logger.debug("UTC offset for UTC, local timestamp pair %r : %r for %r", timestamp_utc, utc_offset, message)
                 self.local_tz_mapping.add_utc_offset(timestamp_utc, utc_offset)
         if not self.local_tz_mapping.map:
-            time_offset = self.device_settings[0].fields.time_offset if MessageType.device_settings in self.message_types else None
-            self.local_tz_mapping.add_utc_offset(self.end_time, time_offset if time_offset is not None else 0)
+            if MessageType.device_settings in self.message_types:
+                time_offset = self.device_settings[0].fields.time_offset
+                logger.debug("UTC offset for device_settings %r : %r", self.end_time, time_offset)
+                self.local_tz_mapping.add_utc_offset(self.end_time, time_offset)
+            else:
+                logger.debug("Defaulting UTC offset %r : %r", self.end_time, 0)
+                self.local_tz_mapping.add_utc_offset(self.end_time, 0)
 
     def __sumarize(self):
         logger.debug("-- Summerizing file %s with message types %s", self.filename, self.message_types)
         first_file_id = self.file_id[0]
-        logger.debug("--- File id %r messages %r", first_file_id, self.messages)
         self.time_created = first_file_id.fields.time_created
         self.type = first_file_id.fields.type
         self.product = first_file_id.fields.product
@@ -206,6 +218,7 @@ class File():
             local_tz = self.local_tz_mapping.local_tz_for_utc_ts(dt)
             logging.debug("utc_datetime_to_local: utc_dt %r local_tz %r", dt, local_tz)
             return dt.astimezone(local_tz).replace(tzinfo=None)
+        logging.debug("utc_datetime_to_local: no offset %r", dt)
         return dt.replace(tzinfo=None)
 
     def __getitem__(self, message_type):
