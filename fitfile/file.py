@@ -159,6 +159,18 @@ class File():
             self.end_time = last_message_timestamp
         logger.debug("--- File start %r stop %r", self.start_time, self.end_time)
 
+    def __summarize_utc_offsets(self):
+        # Messages with both timestamp and local_timestamp give the offset the device used at that time.
+        timestamp_pairs = sorted((message.fields.get('timestamp'), message.fields.get('local_timestamp')) for message in self.messages
+                                 if isinstance(message.fields.get('timestamp'), datetime.datetime) and isinstance(message.fields.get('local_timestamp'), datetime.datetime))
+        for timestamp_utc, timestamp_local in timestamp_pairs:
+            utc_offset = (timestamp_local - timestamp_utc.replace(tzinfo=None)).total_seconds()
+            if not self.local_tz_mapping.map or self.local_tz_mapping.map[-1][1].utcoffset(None).total_seconds() != utc_offset:
+                self.local_tz_mapping.add_utc_offset(timestamp_utc, utc_offset)
+        if not self.local_tz_mapping.map:
+            time_offset = self.device_settings[0].fields.time_offset if MessageType.device_settings in self.message_types else None
+            self.local_tz_mapping.add_utc_offset(self.end_time, time_offset if time_offset is not None else 0)
+
     def __sumarize(self):
         logger.debug("-- Summerizing file %s with message types %s", self.filename, self.message_types)
         first_file_id = self.file_id[0]
@@ -169,15 +181,7 @@ class File():
         self.serial_number = first_file_id.fields.serial_number
         self.device = f'{self.product}_{self.serial_number}'
         self.__summarize_start_stop(self._last_message_timestamp())
-        # File time zone and offset
-        if MessageType.sleep_data_info in self.message_types:
-            for message in self.sleep_data_info:
-                self.local_tz_mapping.add_utc_ts(message.fields.timestamp, message.fields.local_timestamp)
-        elif MessageType.monitoring_info in self.message_types:
-            for message in self.monitoring_info:
-                self.local_tz_mapping.add_utc_ts(message.fields.timestamp, message.fields.local_timestamp)
-        else:
-            self.local_tz_mapping.add_utc_offset(self.end_time, 0)
+        self.__summarize_utc_offsets()
         self.time_created_local = self.utc_datetime_to_local(self.time_created)
         if MessageType.sport in self.message_types:
             self.sport_type = self.sport[0].fields.sport
