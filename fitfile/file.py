@@ -15,7 +15,7 @@ from .data_message import DataMessageDecodeContext, DataMessage
 from .message_type import MessageType
 from .measurement import MeasurementSystem
 from .fields.field_enums.file_type import FileType
-from .exceptions import FitFileOffsetError, FitFileTimestampError
+from .exceptions import FitFileOffsetError
 
 
 logger = logging.getLogger(__name__)
@@ -120,10 +120,7 @@ class File():
             return data_messages
 
     def _last_message_timestamp(self):
-        last_timestamp = self.data_message_context.last_timestamp
-        if not last_timestamp:
-            raise FitFileTimestampError(last_timestamp)
-        return last_timestamp
+        return self.data_message_context.last_timestamp
 
     def __save_messages(self, data_messages):
         for data_message in data_messages:
@@ -165,11 +162,8 @@ class File():
         for message in self.messages:
             timestamp = message.fields.get('timestamp')
             local_timestamp = message.fields.get('local_timestamp')
-            if timestamp is not None and local_timestamp is not None:
-                timestamp_is_invalid = message.field_values.get('timestamp').is_invalid()
-                local_timestamp_is_invalid = message.field_values.get('local_timestamp').is_invalid()
-                if not timestamp_is_invalid and isinstance(timestamp, datetime.datetime) and not local_timestamp_is_invalid and isinstance(local_timestamp, datetime.datetime):
-                    timestamp_pairs.append((timestamp, local_timestamp, message))
+            if timestamp is not None and isinstance(timestamp, datetime.datetime) and local_timestamp is not None and isinstance(local_timestamp, datetime.datetime):
+                timestamp_pairs.append((timestamp, local_timestamp, message))
         for timestamp_utc, timestamp_local, message in timestamp_pairs:
             utc_offset = (timestamp_local - timestamp_utc.replace(tzinfo=None)).total_seconds()
             if not self.local_tz_mapping.map or self.local_tz_mapping.map[-1][1].utcoffset(None).total_seconds() != utc_offset:
@@ -177,24 +171,25 @@ class File():
                 self.local_tz_mapping.add_utc_offset(timestamp_utc, utc_offset)
         if not self.local_tz_mapping.map:
             if MessageType.device_settings in self.message_types:
-                time_offset = self.device_settings[0].fields.time_offset
+                time_offset = self.device_settings[0].fields.get('time_offset')
                 logger.debug("UTC offset for device_settings %r : %r", self.end_time, time_offset)
-                self.local_tz_mapping.add_utc_offset(self.end_time, time_offset)
-            else:
+                if self.end_time is not None and time_offset is not None:
+                    self.local_tz_mapping.add_utc_offset(self.end_time, time_offset)
+            elif self.end_time is not None:
                 logger.debug("Defaulting UTC offset %r : %r", self.end_time, 0)
                 self.local_tz_mapping.add_utc_offset(self.end_time, 0)
 
     def __sumarize(self):
         logger.debug("-- Summerizing file %s with message types %s", self.filename, self.message_types)
         first_file_id = self.file_id[0]
-        self.time_created = first_file_id.fields.time_created
+        self.time_created = first_file_id.fields.get('time_created')
         self.type = first_file_id.fields.type
         self.product = first_file_id.fields.product
         self.serial_number = first_file_id.fields.serial_number
         self.device = f'{self.product}_{self.serial_number}'
         self.__summarize_start_stop(self._last_message_timestamp())
         self.__summarize_utc_offsets()
-        self.time_created_local = self.utc_datetime_to_local(self.time_created)
+        self.time_created_local = self.utc_datetime_to_local(self.time_created) if self.time_created else None
         if MessageType.sport in self.message_types:
             self.sport_type = self.sport[0].fields.sport
             self.sub_sport_type = self.sport[0].fields.sub_sport

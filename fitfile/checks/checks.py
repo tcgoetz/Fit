@@ -10,4 +10,4 @@ import datetime
 
 def dt_is_valid(dt):
     """dates in the future are not valid for fit files."""
-    return dt <= datetime.datetime.now(datetime.timezone.utc)
+    return (dt is not None) and (dt <= datetime.datetime.now(datetime.timezone.utc))

@@ -12,9 +12,9 @@ from fitfile import conversions
 
 
 root_logger = logging.getLogger()
-handler = logging.FileHandler('conversions.log', 'w')
+handler = logging.FileHandler('test_conversions.log', 'w')
 root_logger.addHandler(handler)
-root_logger.setLevel(logging.INFO)
+root_logger.setLevel(logging.DEBUG)
 
 logger = logging.getLogger(__name__)
 

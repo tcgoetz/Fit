@@ -17,9 +17,9 @@ from fitfile.data_message import DataMessage, DataMessageDecodeContext
 
 
 root_logger = logging.getLogger()
-handler = logging.FileHandler('fit_fields.log', 'w')
+handler = logging.FileHandler('test_fit_fields.log', 'w')
 root_logger.addHandler(handler)
-root_logger.setLevel(logging.INFO)
+root_logger.setLevel(logging.DEBUG)
 
 logger = logging.getLogger(__name__)
 

@@ -75,10 +75,10 @@ class DataMessage():
             for field, invalid, index, count in entries:
                 raw_value = raw_values[index] if count == 1 else list(raw_values[index:index + count])
                 try:
-                    values = field.convert(raw_value, invalid, measurement_system)
+                    field_values = field.convert(raw_value, invalid, measurement_system)
                 except Exception as e:
                     raise FitMessageParse(self, FitDataFieldConvertError(raw_value, field, e))
-                for field_value in values:
+                for field_value in field_values:
                     message_fields[field_value.field.name] = field_value
         else:
             for index in range(definition_message.fields):
@@ -94,9 +94,14 @@ class DataMessage():
         self.__track_time()
 
     def __add_field(self, field_value):
-        field_name = field_value.field.name.lower()
-        self.fields.update(field_value)
-        self.field_values[field_name] = field_value
+        logger.debug("adding field value %r", field_value)
+        field_name = field_value.field.name
+        field_name_lower = field_name.lower()
+        if not field_value.is_invalid():
+            self.fields[field_name_lower] = field_value[field_name]
+        else:
+            logger.debug("skipping invalid field %r", field_value)
+        self.field_values[field_name_lower] = field_value
 
     def __control_field_value(self, field, message_fields, control_field_name):
         if control_field_name in message_fields:

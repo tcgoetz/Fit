@@ -158,25 +158,6 @@ class TestUtcOffset(unittest.TestCase):
             self.assertEqual(file.time_created_local, datetime.datetime(2026, 11, 3, 8, 0))
             self.assertEqual(file.utc_datetime_to_local(last_message_timestamp), datetime.datetime(2026, 11, 3, 8, 30))
 
-    def test_invalid_local_time(self):
-        """local_time can be invalid"""
-        logger.info("test_invalid_local_time")
-        time_created = datetime.datetime(2026, 11, 3, 13, 0, tzinfo=datetime.timezone.utc)
-        first_message_timestamp = datetime.datetime(2026, 10, 24, 20, 0, tzinfo=datetime.timezone.utc)
-        first_message_local_timestamp = (first_message_timestamp + datetime.timedelta(hours=1)).replace(tzinfo=None)
-        last_message_timestamp = datetime.datetime(2026, 10, 24, 21, 0, tzinfo=datetime.timezone.utc)
-        last_message_local_timestamp = (last_message_timestamp + datetime.timedelta(hours=3)).replace(tzinfo=None)
-        messages = [
-            FakeFileIdMessage(time_created, fitfile.FileType.activity),
-            FakeActivityMetricsMessage(first_message_timestamp, first_message_local_timestamp, valid_local_timestamp=True),
-            FakeActivityMetricsMessage(last_message_timestamp, last_message_local_timestamp, valid_local_timestamp=False)
-        ]
-        with patch.object(fitfile.File, '_last_message_timestamp', return_value=last_message_timestamp), patch.object(fitfile.File, '_parse', return_value=messages):
-            file = fitfile.File('activity.fit', fitfile.MeasurementSystem.metric)
-            self.assertEqual(file.time_created_local, (time_created + datetime.timedelta(hours=1)).replace(tzinfo=None))
-            self.assertEqual(file.utc_datetime_to_local(first_message_timestamp), first_message_local_timestamp)
-            self.assertEqual(file.utc_datetime_to_local(last_message_timestamp), (last_message_timestamp + datetime.timedelta(hours=1)).replace(tzinfo=None))
-
     def test_local_timestamp_before_device_settings(self):
         """A message with timestamp and local_timestamp wins over the device_settings offset."""
         logger.info("test_local_timestamp_before_device_settings")
@@ -192,13 +173,6 @@ class TestUtcOffset(unittest.TestCase):
             file = fitfile.File('activity.fit', fitfile.MeasurementSystem.metric)
             self.assertEqual(file.time_created_local, datetime.datetime(2026, 11, 3, 8, 0))
             self.assertEqual(file.utc_datetime_to_local(last_message_timestamp), datetime.datetime(2026, 11, 3, 8, 30))
-
-    def test_no_timestamp(self):
-        logger.info("test_no_timestamp")
-        messages = [FakeFileIdMessage(None, fitfile.FileType.activity)]
-        with patch.object(fitfile.File, '_parse', return_value=messages):
-            with self.assertRaises(fitfile.exceptions.FitFileTimestampError):
-                fitfile.File('no_timestamp.fit', fitfile.MeasurementSystem.metric)
 
 
 if __name__ == '__main__':

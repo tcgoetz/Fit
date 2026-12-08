@@ -45,13 +45,6 @@ class FitDataUnpackError(FitFileError):
         super().__init__(f"Failed to unpack data endian {repr(endian)} format {unpack_format} size {unpack_size}", inner)
 
 
-class FitFileTimestampError(FitFileError):
-    """A fit file had an illegal or missing timestamp."""
-    def __init__(self, timestamp, inner=None):
-        """Return a FitMessageParse instance."""
-        super().__init__(f"Illegal or missing timestamp: timestamp {repr(timestamp)}", inner)
-
-
 class FitFileOffsetError(FitFileError):
     """A fit file had an illegal time offset."""
     def __init__(self, timestamp, offset, inner=None):

@@ -45,4 +45,4 @@ class FieldValue(dict):
 
     def __repr__(self):
         """Return a string representation of a FieldValue instance."""
-        return str(self)
+        return 'FieldValue(' + str(self) + ')'

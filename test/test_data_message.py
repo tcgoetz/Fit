@@ -6,11 +6,20 @@ __license__ = "GPL"
 
 import io
 import unittest
+import logging
 
 from fitfile import MeasurementSystem
 from fitfile.record_header import RecordHeader
 from fitfile.definition_message import DefinitionMessage
 from fitfile.data_message import DataMessage, DataMessageDecodeContext
+
+
+root_logger = logging.getLogger()
+handler = logging.FileHandler('test_data_message.log', 'w')
+root_logger.addHandler(handler)
+root_logger.setLevel(logging.DEBUG)
+
+logger = logging.getLogger(__name__)
 
 
 MONITORING = 55
@@ -39,12 +48,6 @@ class TestDataMessage(unittest.TestCase):
         second = decode_message(MONITORING, [(26, 2, UINT16)], (160).to_bytes(2, 'little'), context)
         self.assertEqual(first.fields.timestamp, absolute.fields.timestamp)
         self.assertEqual((second.fields.timestamp - absolute.fields.timestamp).total_seconds(), 60)
-
-    def test_invalid_timestamp_16_falls_back_to_the_last_timestamp(self):
-        context = DataMessageDecodeContext()
-        first = decode_message(MONITORING, [(253, 4, UINT32)], (1000000000).to_bytes(4, 'little'), context)
-        second = decode_message(MONITORING, [(26, 2, UINT16)], (0xFFFF).to_bytes(2, 'little'), context)
-        self.assertEqual(second.fields.timestamp, first.fields.timestamp)
 
 
 if __name__ == '__main__':

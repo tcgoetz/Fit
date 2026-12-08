@@ -7,4 +7,4 @@ __license__ = "GPL"
 # flake8: noqa
 
 from .exceptions import FitException, FitFileError, FitFileBadHeaderSize, FitFileBadProtocolVersion, FitFileDataType, FitMessageType, FitMessageParse, FitDataFieldConvertError, \
-    FitUndefDevMessageType, FitOutOfOrderMessage, FitFileOffsetError, FitFileTimestampError
+    FitUndefDevMessageType, FitOutOfOrderMessage, FitFileOffsetError

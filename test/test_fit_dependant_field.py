@@ -13,11 +13,10 @@ from fitfile.fields.enum_fields.sport import BoulderingFontGradeField, IndoorFon
 from fitfile.fields.sport import ClimbingGradeField
 
 
-
 root_logger = logging.getLogger()
-handler = logging.FileHandler('fit_field_enum.log', 'w')
+handler = logging.FileHandler('test_fit_field_enum.log', 'w')
 root_logger.addHandler(handler)
-root_logger.setLevel(logging.INFO)
+root_logger.setLevel(logging.DEBUG)
 
 logger = logging.getLogger(__name__)
 
