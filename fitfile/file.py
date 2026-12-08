@@ -164,7 +164,7 @@ class File():
             local_timestamp = message.fields.get('local_timestamp')
             if timestamp is not None and isinstance(timestamp, datetime.datetime) and local_timestamp is not None and isinstance(local_timestamp, datetime.datetime):
                 timestamp_pairs.append((timestamp, local_timestamp, message))
-        for timestamp_utc, timestamp_local, message in timestamp_pairs:
+        for timestamp_utc, timestamp_local, message in sorted(timestamp_pairs, key=lambda pair: pair[0]):
             utc_offset = (timestamp_local - timestamp_utc.replace(tzinfo=None)).total_seconds()
             if not self.local_tz_mapping.map or self.local_tz_mapping.map[-1][1].utcoffset(None).total_seconds() != utc_offset:
                 logger.debug("UTC offset for UTC, local timestamp pair %r : %r for %r", timestamp_utc, utc_offset, message)
@@ -173,8 +173,8 @@ class File():
             if MessageType.device_settings in self.message_types:
                 time_offset = self.device_settings[0].fields.get('time_offset')
                 logger.debug("UTC offset for device_settings %r : %r", self.end_time, time_offset)
-                if self.end_time is not None and time_offset is not None:
-                    self.local_tz_mapping.add_utc_offset(self.end_time, time_offset)
+                if self.end_time is not None:
+                    self.local_tz_mapping.add_utc_offset(self.end_time, time_offset if time_offset is not None else 0)
             elif self.end_time is not None:
                 logger.debug("Defaulting UTC offset %r : %r", self.end_time, 0)
                 self.local_tz_mapping.add_utc_offset(self.end_time, 0)
