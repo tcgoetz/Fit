@@ -174,6 +174,33 @@ class TestUtcOffset(unittest.TestCase):
             self.assertEqual(file.time_created_local, datetime.datetime(2026, 11, 3, 8, 0))
             self.assertEqual(file.utc_datetime_to_local(last_message_timestamp), datetime.datetime(2026, 11, 3, 8, 30))
 
+    def test_pairs_out_of_order(self):
+        """The mapping is in time order even when the messages are not."""
+        logger.info("test_pairs_out_of_order")
+        last_message_timestamp = datetime.datetime(2026, 10, 25, 2, 0, tzinfo=datetime.timezone.utc)
+        messages = [
+            FakeFileIdMessage(datetime.datetime(2026, 10, 24, 23, 0, tzinfo=datetime.timezone.utc), fitfile.FileType.monitoring_b),
+            FakeMonitoringMessage(datetime.datetime(2026, 10, 25, 1, 1, tzinfo=datetime.timezone.utc), datetime.datetime(2026, 10, 25, 1, 1)),
+            FakeMonitoringMessage(datetime.datetime(2026, 10, 24, 23, 0, tzinfo=datetime.timezone.utc), datetime.datetime(2026, 10, 25, 0, 0))
+        ]
+        with patch.object(fitfile.File, '_last_message_timestamp', return_value=last_message_timestamp), patch.object(fitfile.File, '_parse', return_value=messages):
+            file = fitfile.File('monitoring.fit', fitfile.MeasurementSystem.metric)
+            self.assertEqual(file.utc_datetime_to_local(datetime.datetime(2026, 10, 25, 0, 0, tzinfo=datetime.timezone.utc)), datetime.datetime(2026, 10, 25, 1, 0))
+            self.assertEqual(file.utc_datetime_to_local(datetime.datetime(2026, 10, 25, 1, 30, tzinfo=datetime.timezone.utc)), datetime.datetime(2026, 10, 25, 1, 30))
+
+    def test_device_settings_without_time_offset(self):
+        """A device_settings message without time_offset gives an offset of 0."""
+        logger.info("test_device_settings_without_time_offset")
+        last_message_timestamp = datetime.datetime(2026, 11, 3, 13, 30, tzinfo=datetime.timezone.utc)
+        messages = [
+            FakeFileIdMessage(datetime.datetime(2026, 11, 3, 13, 0, tzinfo=datetime.timezone.utc), fitfile.FileType.activity),
+            FakeDeviceSettingsMessage(None),
+            FakeDeviceInfoMessage(last_message_timestamp)
+        ]
+        with patch.object(fitfile.File, '_last_message_timestamp', return_value=last_message_timestamp), patch.object(fitfile.File, '_parse', return_value=messages):
+            file = fitfile.File('activity.fit', fitfile.MeasurementSystem.metric)
+            self.assertEqual(file.time_created_local, datetime.datetime(2026, 11, 3, 13, 0))
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
