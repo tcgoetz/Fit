@@ -45,12 +45,11 @@ time_in_zone_message = {
 
 hrv_status_summary_message = {
     0 : HeartRateVarianceField('weekly_average'),           # RMSSD weekly average (scale 128)
-    1 : HeartRateVarianceField('last_night'),               # Last night RMSSD (scale 128)
-    2 : HeartRateVarianceField('last_night_average'),       # Last night average (scale 128)
-    3 : HeartRateVarianceField('baseline_low'),             # Baseline low bound (scale 128)
-    4 : HeartRateVarianceField('baseline_high'),            # Baseline high bound (scale 128)
-    5 : HeartRateVarianceField('baseline_balanced_low'),    # Balanced range low (scale 128)
+    1 : HeartRateVarianceField('last_night_average'),
+    2 : HeartRateVarianceField('last_night_5_min_high'),
+    3 : HeartRateVarianceField('baseline_low_upper'),
+    4 : HeartRateVarianceField('baseline_balanced_lower'),
+    5 : HeartRateVarianceField('baseline_balanced_upper'),
     6 : HeartRateVarianceStatusField(),                     # HRV status (0=unknown, 2=poor, 3=low, 4=balanced)
     7 : IntegerField('reading_count'),                      # Number of readings
-    8 : HeartRateVarianceField('baseline_balanced_high')    # Balanced range high (scale 128)
 }
