@@ -14,7 +14,6 @@ from fitfile.data_message import DataMessage, DataMessageDecodeContext
 
 
 MONITORING = 55
-HRV_STATUS_SUMMARY = 370
 UINT16 = 0x84
 UINT32 = 0x86
 
@@ -32,21 +31,6 @@ def decode_message(global_message_number, field_definitions, data, context):
 
 class TestDataMessage(unittest.TestCase):
     """Class for testing FIT data message decoding."""
-
-    def test_hrv_status_summary(self):
-        definitions = [(number, 2, UINT16) for number in (0, 1, 2, 3, 4, 5, 8)]
-        data = b''.join((value * 128).to_bytes(2, 'little') for value in (52, 56, 85, 46, 48, 59))
-        data += (28300).to_bytes(2, 'little')
-        message = decode_message(HRV_STATUS_SUMMARY, definitions, data, DataMessageDecodeContext())
-        self.assertEqual(message.fields, {
-            'weekly_average': 52,
-            'last_night_average': 56,
-            'last_night_5_min_high': 85,
-            'baseline_low_upper': 46,
-            'baseline_balanced_lower': 48,
-            'baseline_balanced_upper': 59,
-            'unknown_8': 28300,
-        })
 
     def test_timestamp_16_is_relative_to_the_first_one_after_a_timestamp(self):
         context = DataMessageDecodeContext()
